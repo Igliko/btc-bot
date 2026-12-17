@@ -105,8 +105,8 @@ class Engine:
             self.mid = None
             if self.books and now - self.ok["odds"] <= STALE:
                 b = self.books["up"]
-                if b["bids"] and b["asks"]:
-                    self.mid = (b["bids"][0][0] + b["asks"][0][0]) / 2
+                if b["bids"] or b["asks"]:      # near-certain results leave one side empty
+                    self.mid = ((b["bids"][0][0] if b["bids"] else 0) + (b["asks"][0][0] if b["asks"] else 1)) / 2
         if self.mid is None:
             return
         for c in CHECKS:

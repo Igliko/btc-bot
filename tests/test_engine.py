@@ -67,6 +67,11 @@ def test_empty_order_book_means_no_trade(tmp_path):
     w, e = make(tmp_path); w.book = lambda t: {"asks": [], "bids": []}; play(w, e, 3)
     assert e.store.recent() == []
 
+def test_one_sided_book_still_gives_odds(tmp_path):
+    w, e = make(tmp_path); w.book = lambda t: {"asks": [(.01, 50)], "bids": []} if t.endswith("up") else {"asks": [], "bids": [(.99, 50)]}
+    play(w, e, 1.5)
+    assert e.view()["mid"] == pytest.approx(.005)
+
 def test_broke_strategy_stops(tmp_path):
     w, e = make(tmp_path)
     e.store.buy("coin", 1, "up", {"shares": 1, "price": .9, "fee": 0, "cost": 995}, None, 1)
