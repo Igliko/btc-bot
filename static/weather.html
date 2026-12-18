@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot καιρού</title>
+<style>
+@font-face{font-family:Archivo;src:url(/static/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}
+:root{--bg:#e6edef;--ink:#12292f;--soft:#4b646d;--rule:#b9c8ce;--up:#08736d;--down:#b01e63;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10262d;--ink:#e6f0f2;--soft:#9db5bd;--rule:#2d4d58;--up:#4fd0c4;--down:#ff86b8}}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:auto;padding:24px 20px 48px}a{color:inherit}
+h1{font-size:clamp(25px,6.6vw,40px);line-height:1.12;font-weight:640;margin-top:14px;text-wrap:balance}
+h2{font-size:21px;font-weight:640;margin:40px 0 4px}p{color:var(--soft);max-width:62ch}
+.up{color:var(--up)}.down{color:var(--down)}.city{padding:12px 0;border-top:1px solid var(--rule)}.city b{font-weight:640}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}th{font-weight:400;color:var(--soft);text-align:left;white-space:nowrap;padding:6px 10px 6px 0}
+td{padding:9px 10px 9px 0;border-top:1px solid var(--rule);white-space:nowrap}th:last-child,td:last-child{text-align:right;padding-right:0}
+</style></head><body><main>
+<a href="/">BTC 5 λεπτά</a>
+<h1 id="h">Φορτώνει</h1><p id="s"></p>
+<h2>Στοιχήματα</h2><div class="scroll"><table><thead><tr><th>Μέρα</th><th>Πόλη</th><th>Στοίχημα</th><th>Τιμή</th><th>Εμείς λέμε</th><th>Αποτέλεσμα</th></tr></thead><tbody id="b"></tbody></table></div>
+<h2>Ποιος μαντεύει καλύτερα;</h2><p id="g"></p>
+<h2>Αύριο ανά πόλη</h2><div id="c"></div>
+<p style="margin-top:36px">Μόνο ψεύτικα λεφτά. Το bot δεν μπορεί να κάνει αληθινές αγορές. Προγνώσεις: Open-Meteo. Μετρήσεις: Iowa Environmental Mesonet.</p>
+</main><script>
+const $=i=>document.getElementById(i),usd=n=>(n<0?"−":"")+"$"+Math.abs(n).toFixed(2),sg=n=>(n>0?"+":"")+usd(n),pc=x=>Math.round(x*100)+"%";
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e},cl=n=>n>0?"up":n<0?"down":"";
+async function load(){let d;try{const r=await fetch("/api/weather",{cache:"no-store"});if(!r.ok)throw 0;d=await r.json()}catch(e){$("h").textContent="Δεν απαντάει το bot";return}
+$("h").replaceChildren("Έχουμε "+usd(d.start+d.profit)+", ",el("span",d.profit?sg(d.profit):"ούτε συν ούτε πλην",cl(d.profit)));
+$("s").textContent=`Ξεκινήσαμε με ${usd(d.start)}. Σε ανοιχτά στοιχήματα είναι ${usd(d.tied)} και ελεύθερα ${usd(d.free)}. `+(d.done?`Κερδίσαμε ${d.won} από ${d.done} (${pc(d.won/d.done)}), ενώ οι τιμές που πληρώσαμε περίμεναν ${pc(d.expected)}. `:"")+(d.done<300?"Για σίγουρο συμπέρασμα θέλουμε τουλάχιστον 300 τελειωμένα στοιχήματα.":"");
+$("b").replaceChildren(...(d.bets.length?d.bets.map(b=>{const r=el("tr"),p=b.payout==null?null:b.payout-b.cost;r.append(el("td",b.day.slice(8)+"/"+b.day.slice(5,7)),el("td",b.name),el("td",(b.side=="yes"?"Ναι στο ":"Όχι στο ")+b.title.replace(" or below"," και κάτω").replace(" or higher"," και πάνω").replace(" to ","–")),el("td",(b.price*100).toFixed(1)+"¢"),el("td",pc(b.chance)),el("td",p==null?"Ανοιχτό":sg(p),p==null?"":cl(p)));return r}):[(()=>{const r=el("tr"),t=el("td","Κανένα ακόμα. Το bot αγοράζει μόνο όταν μια τιμή φαίνεται λάθος.");t.colSpan=6;t.style.textAlign="left";t.style.whiteSpace="normal";r.append(t);return r})()]));
+const g=d.guess;$("g").textContent=g.n?`Μέσο λάθος σε ${g.n} αγορές: εμείς ${g.ours.toFixed(3)}, η αγορά ${g.market.toFixed(3)}. Όσο μικρότερο, τόσο καλύτερα.`:"Κάθε απόγευμα γράφουμε τι λέμε εμείς και τι λέει η αγορά. Η σύγκριση θα βγει μόλις κλείσει η πρώτη μέρα.";
+$("c").replaceChildren(...d.cities.map(c=>{const r=el("div",null,"city");r.append(el("b",c.name));if(c.mean!=null)r.append(el("p",`Πρόγνωση ${c.mean}°${c.unit} (συνήθως ±${c.sd}). Εμείς: ${c.top} με ${pc(c.top_p)}. Αγορά: ${c.mtop} με ${pc(c.mtop_p)}.`));r.append(el("p",c.note+"."));return r}))}
+load();setInterval(load,30000);
+</script></body></html>

@@ -43,3 +43,9 @@ Keep it at one copy (replica). Two copies would not share their history.
 
     pip install pytest
     python -m pytest
+
+## Weather bot
+
+`/weather` is a second paper test, with its own $500. It bets $10 on Polymarket's daily "highest temperature"
+markets, the day before, at most once per city. It learns from 60 days how wrong forecasts are at the airport that
+settles each market, and buys only if its chance (half its own maths, half the market) beats the price by 4¢.

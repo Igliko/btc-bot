@@ -46,6 +46,11 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     engine, every = build("--demo" in sys.argv)
     threading.Thread(target=engine.run, args=(every,), daemon=True).start()
+    weather = None
+    if "--demo" not in sys.argv:
+        from bot.weather import Weather
+        weather = Weather(str(data_dir()[0] / "weather.db"))
+        threading.Thread(target=weather.run, daemon=True).start()
     port = int(os.environ.get("PORT", 5000))
     print(f"\n  Open http://localhost:{port}\n", flush=True)
-    serve(create(engine), host="0.0.0.0", port=port, threads=6)
+    serve(create(engine, weather), host="0.0.0.0", port=port, threads=6)

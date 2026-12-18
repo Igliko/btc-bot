@@ -7,7 +7,7 @@ from flask import Flask, jsonify
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 
-def create(engine):
+def create(engine, weather=None):
     app = Flask(__name__, static_folder=str(STATIC), static_url_path="/static")
     lock, cache = threading.Lock(), {"t": 0, "v": None}
 
@@ -23,6 +23,17 @@ def create(engine):
             r = jsonify(cache["v"])
         r.headers["Cache-Control"] = "no-store"
         return r
+
+    if weather:
+        @app.get("/weather")
+        def weather_page():
+            return app.send_static_file("weather.html")
+
+        @app.get("/api/weather")
+        def weather_state():
+            r = jsonify(weather.view())
+            r.headers["Cache-Control"] = "no-store"
+            return r
 
     @app.get("/health")
     def health():
