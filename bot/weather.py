@@ -343,5 +343,5 @@ class Weather:
                 "expected": round(sum(b["cost"] / b["shares"] for b in done) / len(done), 3) if done else None,
                 "bets": bets[:60], "guess": {"n": len(g), "ours": round(sum(x[0] for x in g) / len(g), 3) if g else None,
                                              "market": round(sum(x[1] for x in g) / len(g), 3) if g else None},
-                "cities": [{"name": c[0], **self.status.get(k, {"note": "Περιμένω να έρθει η ώρα (10:00–23:00 τοπική, την προηγούμενη μέρα)"})}
+                "cities": [{"name": c[0], **self.status.get(k, {"note": "Ξεκινάει στις 10:00, ώρα της πόλης"})}
                            for k, c in self.cities.items()]}
