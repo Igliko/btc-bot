@@ -24,6 +24,16 @@ def create(engine, weather=None):
         r.headers["Cache-Control"] = "no-store"
         return r
 
+    @app.get("/details")
+    def details_page():
+        return app.send_static_file("details.html")
+
+    @app.get("/api/details")
+    def details():
+        r = jsonify(engine.store.details())
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
     if weather:
         @app.get("/weather")
         def weather_page():

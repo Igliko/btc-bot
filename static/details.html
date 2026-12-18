@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Τύχη ή όχι;</title>
+<style>
+@font-face{font-family:Archivo;src:url(/static/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}
+:root{--bg:#e6edef;--ink:#12292f;--soft:#4b646d;--rule:#b9c8ce;--up:#08736d;--down:#b01e63;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10262d;--ink:#e6f0f2;--soft:#9db5bd;--rule:#2d4d58;--up:#4fd0c4;--down:#ff86b8}}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:auto;padding:24px 20px 48px}a{color:inherit}
+h1{font-size:clamp(25px,6.6vw,40px);line-height:1.12;font-weight:640;margin-top:14px;text-wrap:balance}
+h2{font-size:21px;font-weight:640;margin:40px 0 4px}p{color:var(--soft);max-width:62ch}
+.up{color:var(--up)}.down{color:var(--down)}.city{padding:12px 0;border-top:1px solid var(--rule)}.city b{font-weight:640}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}th{font-weight:400;color:var(--soft);text-align:left;white-space:nowrap;padding:6px 10px 6px 0}
+td{padding:9px 10px 9px 0;border-top:1px solid var(--rule);white-space:nowrap}th:last-child,td:last-child{text-align:right;padding-right:0}
+</style><style>td{white-space:normal}td:not(:first-child),th:not(:first-child){text-align:right;white-space:nowrap}td:last-child:not(:first-child),th:last-child:not(:first-child){white-space:normal}h3{font-size:16px;font-weight:640;margin-top:22px}</style></head><body><main>
+<a href="/">BTC 5 λεπτά</a>
+<h1>Τύχη ή όχι;</h1>
+<p>Το «πιθανό εύρος» δείχνει πόσο μπορεί να κερδίζει ή να χάνει στ' αλήθεια κάθε στοίχημα των $10. Αν έχει μέσα το μηδέν, δεν ξέρουμε ακόμα.</p>
+<h2>Στρατηγικές</h2><div id="a"></div>
+<h2>Έλεγχοι</h2><p>Αυτοί δεν είναι στρατηγικές. Υπάρχουν για να πιάνουν λάθη μας. Μετράνε από 18 Δεκεμβρίου.</p><div id="c"></div>
+<h2>Πού κερδίζουν και πού χάνουν τα Maths</h2><p>Με τόσα κουτάκια, κάποιο θα φαίνεται καλό από τύχη. Δεν αλλάζουμε κανόνες από εδώ χωρίς νέο τεστ.</p><div id="g"></div>
+<h2>Τι έκοψαν τα Strict</h2><p>Πώς πήγαν τα Maths στους γύρους που τα Strict δεν μπήκαν. Αν εδώ χάνουμε, το αυστηρό φίλτρο βοηθάει.</p><div id="k"></div>
+</main><script>
+const $=i=>document.getElementById(i),m=n=>(n<0?"−":n>0?"+":"")+"$"+Math.abs(n).toFixed(2),cl=n=>n>0?"up":n<0?"down":"";
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const N={maths:"Maths",strict:"Strict maths",old:"Παλιά στρατηγική",coin:"Κέρμα",up:"Πάντα Up",down:"Πάντα Down",fade:"Ανάποδα από τα Maths",late:"Maths με 2 δευτερόλεπτα καθυστέρηση",same:"Maths στους ίδιους γύρους"};
+function table(rows){const d=el("div",null,"scroll"),t=el("table"),h=el("tr");["","Κέρδισε","Σύνολο","Πιθανό εύρος"].forEach(x=>h.append(el("th",x)));t.append(h);
+for(const r of rows){const q=el("tr");q.append(el("td",N[r.name]||r.name),el("td",r.n?`${r.wins} από ${r.n}`:"–"),el("td",r.n?m(r.profit):"–",cl(r.profit)),el("td",r.lo==null?"λίγα ακόμα":`${m(r.lo)} έως ${m(r.hi)}`,r.lo>0?"up":r.hi<0&&r.hi!=null?"down":""));t.append(q)}d.append(t);return d}
+async function load(){const d=await(await fetch("/api/details",{cache:"no-store"})).json(),s=d.strategies;
+$("a").replaceChildren(table(s.slice(0,4)));$("c").replaceChildren(table([...s.slice(4),{name:"same",...d.same}]));
+const T={price:"Τιμή αγοράς",left:"Πότε μπήκε",hour:"Ώρα",day:"Μέρα",side:"Πλευρά"};
+$("g").replaceChildren(...Object.keys(T).flatMap(k=>[el("h3",T[k]),table(d.groups[k])]));$("k").replaceChildren(table([{name:"Γύροι που κόπηκαν",...d.skipped}]))}
+load();setInterval(load,30000);
+</script></body></html>

@@ -99,3 +99,19 @@ def test_strict_wants_a_bigger_gap_and_trades_less(tmp_path):
     rows = e.store._q("SELECT * FROM trades WHERE strategy='strict'")
     assert rows and all(r["chance"] - r["cost"] / r["shares"] >= .0799 for r in rows)
     assert len(rows) < len(e.store._q("SELECT * FROM trades WHERE strategy='maths'"))
+
+def test_controls_mirror_maths_and_stay_off_the_main_page(tmp_path):
+    w, e = make(tmp_path, seed=5, lag=4); play(w, e, 40, step=1)
+    t = {(r["strategy"], r["ts"]): r for r in e.store._q("SELECT * FROM trades")}
+    maths = [r for (s, _), r in t.items() if s == "maths"]
+    assert len(maths) > 10
+    for r in maths:
+        assert t["fade", r["ts"]]["side"] != r["side"]
+        if ("late", r["ts"]) in t:
+            x = t["late", r["ts"]]; assert x["side"] == r["side"] and 2 <= x["at"] - r["at"] <= 4
+    assert sum(s == "late" for s, _ in t) >= len(maths) - 3
+    assert {r["strategy"] for r in e.store.recent(999)} <= {"maths", "strict", "old", "coin"}
+    d = e.store.details(); done = e.store.stats("maths")["done"]
+    for g in d["groups"].values():
+        assert sum(x["n"] for x in g) == done
+    assert create(e).test_client().get("/api/details").status_code == 200

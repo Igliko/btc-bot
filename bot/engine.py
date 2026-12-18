@@ -11,6 +11,7 @@ log = logging.getLogger("btc5m")
 STAKE = 10.0
 EDGES = {"maths": 0.03, "strict": 0.08}   # least gap wanted, in dollars per share after the fee
 CHECKS = (240, 120, 60)   # seconds left when both guesses are written down
+LATE = 2                  # the "late" control buys what maths bought, this many seconds later
 FIRST, LAST = 285, 20     # trade only while this many seconds are left
 STALE = 5
 
@@ -26,6 +27,7 @@ class Engine:
         self.ts = self.open_avg = self.market = self.books = self.chance = self.mid = self.vol = None
         self.ok = {"price": 0, "odds": 0}
         self.error = {}
+        self.later = None
         self.retry = {}
         self.last_tick = 0
 
@@ -107,6 +109,11 @@ class Engine:
                 b = self.books["up"]
                 if b["bids"] or b["asks"]:      # near-certain results leave one side empty
                     self.mid = ((b["bids"][0][0] if b["bids"] else 0) + (b["asks"][0][0] if b["asks"] else 1)) / 2
+        if self.later and now >= self.later[0]:
+            _, ts, side = self.later
+            self.later = None
+            if ts == self.ts and self.market:
+                self._control("late", side)
         if self.mid is None:
             return
         for c in CHECKS:
@@ -125,7 +132,9 @@ class Engine:
         for side, win in (("up", p), ("down", 1 - p)):
             good = lambda all_in, win=win: win - all_in >= edge
             if self._fill(self.books[side], good):
-                self._buy(who, side, win, good)
+                if self._buy(who, side, win, good) and who == "maths":
+                    self._control("fade", "down" if side == "up" else "up")
+                    self.later = (self.clock() + LATE, self.ts, side)
                 return
 
     def _old(self, now):
@@ -142,6 +151,15 @@ class Engine:
     def _coin(self):
         if not self.store.traded("coin", self.ts):
             self._buy("coin", random.choice(("up", "down")), None)
+            self._control("up", "up")
+            self._control("down", "down")
+
+    def _control(self, who, side):
+        """A trade that only exists to check the real strategies. Always $10, never runs out."""
+        book = self._try("odds", lambda: self.poly.book(self.market[side]))
+        f = book and self._fill(book)
+        if f and self.clock() < self.ts + m.WINDOW - 5:
+            self.store.buy(who, self.ts, side, f, None, self.clock())
 
     def _fill(self, book, ok=lambda x: True):
         k = self.market
@@ -159,6 +177,7 @@ class Engine:
         f = self._fill(book, ok)
         if f and self.store.buy(who, self.ts, side, f, chance, now):
             log.info("%s bought %s: %.1f shares at %.3f", who, side, f["shares"], f["price"])
+            return True
 
     def _settle(self, now):
         done = 0

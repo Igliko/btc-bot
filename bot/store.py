@@ -3,11 +3,13 @@ import json
 import math
 import sqlite3
 import threading
+import time
 
 START = 1000.0
 MIN_TRADES = 300
 Z99 = 2.576
 NAMES = ("maths", "strict", "old", "coin")
+CONTROLS = ("up", "down", "fade", "late")   # only for checking the others, shown on the details page
 
 
 class Store:
@@ -73,7 +75,8 @@ class Store:
         return START + r[0]["x"]
 
     def recent(self, n=30):
-        return self._q("SELECT * FROM trades ORDER BY at DESC, id DESC LIMIT ?", n)
+        return self._q("SELECT * FROM trades WHERE strategy IN ('maths','strict','old','coin') "
+                       "ORDER BY at DESC, id DESC LIMIT ?", n)
 
     def stats(self, strategy):
         rows = self._q("SELECT ts,shares,cost,payout FROM trades WHERE strategy=? ORDER BY ts", strategy)
@@ -93,6 +96,28 @@ class Store:
                 "need": round(sum(r["cost"] / r["shares"] for r in done) / len(done), 4) if done else None,
                 "curve": curve[::step] + ([curve[-1]] if (len(curve) - 1) % step else []),
                 "verdict": verdict(len(pnl), lo, hi)}
+
+    def details(self):
+        rows = self._q("SELECT strategy,ts,side,price,cost,payout,at FROM trades WHERE payout IS NOT NULL")
+        by = lambda who: [r for r in rows if r["strategy"] == who]
+        maths = by("maths")
+        groups = {
+            "price": [("έως 20¢", lambda r: r["price"] < .2), ("20–40¢", lambda r: .2 <= r["price"] < .4),
+                      ("40–60¢", lambda r: .4 <= r["price"] < .6), ("60–80¢", lambda r: .6 <= r["price"] < .8),
+                      ("80¢ και πάνω", lambda r: r["price"] >= .8)],
+            "left": [("πρώτο λεπτό", lambda r: r["at"] - r["ts"] < 60), ("2ο–4ο λεπτό", lambda r: 60 <= r["at"] - r["ts"] < 240),
+                     ("τελευταίο λεπτό", lambda r: r["at"] - r["ts"] >= 240)],
+            "hour": [(n, lambda r, a=a, b=b: a <= time.gmtime(r["ts"]).tm_hour < b) for n, a, b in
+                     (("Ασία (00–08 UTC)", 0, 8), ("Ευρώπη (08–14 UTC)", 8, 14), ("Αμερική (14–24 UTC)", 14, 24))],
+            "day": [("καθημερινές", lambda r: time.gmtime(r["ts"]).tm_wday < 5), ("Σαββατοκύριακο", lambda r: time.gmtime(r["ts"]).tm_wday > 4)],
+            "side": [("Up", lambda r: r["side"] == "up"), ("Down", lambda r: r["side"] == "down")]}
+        strict = {r["ts"] for r in self._q("SELECT ts FROM trades WHERE strategy='strict'")}
+        first = min(strict, default=None)
+        since = min((r["ts"] for r in rows if r["strategy"] == "late"), default=None)
+        return {"strategies": [{"name": n, **summary(by(n))} for n in NAMES + CONTROLS],
+                "groups": {k: [{"name": n, **summary([r for r in maths if f(r)])} for n, f in g] for k, g in groups.items()},
+                "skipped": summary([r for r in maths if first and r["ts"] >= first and r["ts"] not in strict]),
+                "same": summary([r for r in maths if since and r["ts"] >= since])}
 
     def guesses(self):
         """Average squared miss (0 = perfect, 0.25 = always saying 50%), ours vs the market's."""
@@ -124,6 +149,15 @@ def spread(xs):
     m = sum(xs) / n
     e = Z99 * math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1) / n)
     return m - e, m + e
+
+
+def summary(rows):
+    """Profit, and the range the true average per trade is probably in (99%)."""
+    pnl = [r["payout"] - r["cost"] for r in rows]
+    lo, hi = spread(pnl)
+    ok = len(pnl) >= 20                   # fewer trades than this say nothing at all
+    return {"n": len(pnl), "wins": sum(x > 0 for x in pnl), "profit": round(sum(pnl), 2),
+            "lo": round(lo, 2) if ok else None, "hi": round(hi, 2) if ok else None}
 
 
 def verdict(n, lo, hi):
