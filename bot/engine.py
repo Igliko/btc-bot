@@ -9,7 +9,7 @@ from .store import NAMES, Store
 
 log = logging.getLogger("btc5m")
 STAKE = 10.0
-EDGE = 0.03               # the maths strategy wants at least 3 cents per share after the fee
+EDGES = {"maths": 0.03, "strict": 0.08}   # least gap wanted, in dollars per share after the fee
 CHECKS = (240, 120, 60)   # seconds left when both guesses are written down
 FIRST, LAST = 285, 20     # trade only while this many seconds are left
 STALE = 5
@@ -113,18 +113,19 @@ class Engine:
             if self.chance is not None and c - 5 <= left <= c:
                 self.store.check(self.ts, c, self.chance, self.mid)
         if LAST <= left <= FIRST:
-            self._maths()
+            for who, edge in EDGES.items():
+                self._maths(who, edge)
             self._old(now)
             self._coin()
 
-    def _maths(self):
+    def _maths(self, who, edge):
         p = self.chance
-        if p is None or self.store.traded("maths", self.ts):
+        if p is None or self.store.traded(who, self.ts):
             return
         for side, win in (("up", p), ("down", 1 - p)):
-            good = lambda all_in, win=win: win - all_in >= EDGE
+            good = lambda all_in, win=win: win - all_in >= edge
             if self._fill(self.books[side], good):
-                self._buy("maths", side, win, good)
+                self._buy(who, side, win, good)
                 return
 
     def _old(self, now):

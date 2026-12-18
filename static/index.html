@@ -70,8 +70,8 @@ footer{margin-top:40px!important;color:var(--soft);font-size:15px}
 </main>
 <script>
 const $=i=>document.getElementById(i), NS="http://www.w3.org/2000/svg";
-const NAME={maths:"Maths",old:"Old strategy",coin:"Coin flip"};
-const ABOUT={maths:"Buys only when the odds look wrong by 3¢ or more",old:"Your old bot's rules, at real prices",coin:"Picks a random side every time"};
+const NAME={maths:"Maths",strict:"Strict maths",old:"Old strategy",coin:"Coin flip"};
+const ABOUT={strict:"Same maths, but waits for a gap of 8¢ or more. Added 18 December",maths:"Buys only when the odds look wrong by 3¢ or more",old:"Your old bot's rules, at real prices",coin:"Picks a random side every time"};
 const usd=(n,d=0)=>(n<0?"−":"")+"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const sign=n=>(n>0?"+":"")+usd(n,2), pct=x=>Math.round(x*100)+"%", cls=n=>n>0?"up":n<0?"down":"";
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};

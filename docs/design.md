@@ -20,6 +20,7 @@
 ## Rules
 - Three strategies, $1000 of fake money each, $10 per trade, at most one trade per window.
 - maths: buys when its chance minus price minus fee is at least 3 cents per share.
+- strict (added 18 Dec 2026): same as maths with an 8 cent gap. Chosen before seeing any of its results.
 - old: the May 2026 momentum/RSI/EMA/ATR rules, checked once a minute, at real prices.
   Its whale filter and loss cooldown are left out.
 - coin: random side in every window.

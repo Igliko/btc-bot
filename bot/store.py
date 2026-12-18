@@ -7,7 +7,7 @@ import threading
 START = 1000.0
 MIN_TRADES = 300
 Z99 = 2.576
-NAMES = ("maths", "old", "coin")
+NAMES = ("maths", "strict", "old", "coin")
 
 
 class Store:
