@@ -87,3 +87,9 @@ def test_web_works_before_and_after_first_tick(tmp_path):
     play(w, e, 2); c2 = create(e).test_client()
     j = c2.get("/api/state").get_json()
     assert j["price"] and 0 < j["chance"] < 1 and len(j["strategies"]) == 3
+
+def test_expected_wins_is_not_dragged_down_by_long_shots(tmp_path):
+    st = Store(str(tmp_path / "n.db"))
+    for ts, price in ((300, .8), (600, .05)):
+        st.window(ts); st.buy("old", ts, "up", {"shares": 10 / price, "price": price, "fee": 0, "cost": 10}, None, ts); st.settle(ts, 1.0)
+    assert st.stats("old")["need"] == pytest.approx(.425)

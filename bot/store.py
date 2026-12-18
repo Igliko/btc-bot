@@ -88,7 +88,9 @@ class Store:
         return {"name": strategy, "done": len(done), "open": len(rows) - len(done),
                 "wins": sum(x > 0 for x in pnl), "profit": round(total, 2),
                 "value": round(START + total, 2),
-                "need": round(sum(r["cost"] for r in done) / sum(r["shares"] for r in done), 4) if done else None,
+                # every bet is the same size, so each trade counts once; weighting by shares would let
+                # a few very cheap long shots drag the number far too low
+                "need": round(sum(r["cost"] / r["shares"] for r in done) / len(done), 4) if done else None,
                 "curve": curve[::step] + ([curve[-1]] if (len(curve) - 1) % step else []),
                 "verdict": verdict(len(pnl), lo, hi)}
 

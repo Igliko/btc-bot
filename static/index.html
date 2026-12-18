@@ -116,7 +116,7 @@ function rows(){
   $("rows").replaceChildren(...S.strategies.map(s=>{
     const r=el("div","row"),a=el("div"); a.append(el("h3","",NAME[s.name]),el("p","",ABOUT[s.name]));
     const m=el("div"); m.append(el("div","money "+cls(s.profit),sign(s.profit)));
-    const win=s.done?`Won ${s.wins} of ${s.done} (${pct(s.wins/s.done)}). It needs about ${pct(s.need)} to break even. `:s.open?"First trade is open. ":"No trades yet. ";
+    const win=s.done?`Won ${s.wins} of ${s.done} (${pct(s.wins/s.done)}). The prices it paid expected about ${pct(s.need)}. `:s.open?"First trade is open. ":"No trades yet. ";
     r.append(a,m,curve(s.curve),el("p","v",win+(s.done?VERDICT[s.verdict](s):""))); return r;}));
 }
 function draw(){
