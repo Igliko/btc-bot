@@ -3,7 +3,7 @@
 A bot that tests trading ideas on Polymarket's 5-minute "Bitcoin Up or Down" markets with **fake money**.
 It uses the real odds, real fees and real results. It has no wallet and no code for placing orders.
 
-Four strategies run side by side, each with $1,000 of fake money and $10 per trade:
+On 19 December 2026 the first strategies were stopped. One test runs now: the opposite of Maths (see docs/design.md). The original strategies were:
 
 - **Maths** works out the chance of Up, and buys only when the price looks wrong by 3¢ or more after the fee.
 - **Strict maths** is the same, but waits for a gap of 8¢ or more (added 18 December 2026).

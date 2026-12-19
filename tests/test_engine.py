@@ -16,7 +16,7 @@ def play(w, e, windows, step=2):
 def test_money_adds_up_and_results_are_official(tmp_path):
     w, e = make(tmp_path); play(w, e, 12)
     assert e.store.stats("coin")["done"] >= 9
-    for n in ("maths", "strict", "old", "coin"):
+    for n in ("reverse", "signal", "coin"):
         rows = e.store._q("SELECT t.*,w.up_pays FROM trades t JOIN windows w USING(ts) WHERE strategy=? ", n)
         assert len({r["ts"] for r in rows}) == len(rows)
         for r in rows:
@@ -39,7 +39,7 @@ def test_restart_keeps_history_settles_open_trades_and_never_doubles(tmp_path):
 def test_no_free_money_in_a_perfect_market(tmp_path):
     """If the odds are already right, the bot must not look like a winner."""
     w, e = make(tmp_path, seed=5); play(w, e, 120)
-    s = e.store.stats("maths")
+    s = e.store.stats("signal")
     assert s["profit"] < 60 and s["verdict"] == "early"
 
 def test_finds_the_edge_when_the_market_is_slow(tmp_path):
@@ -48,7 +48,7 @@ def test_finds_the_edge_when_the_market_is_slow(tmp_path):
     for seed in (5, 6, 7):
         (tmp_path / str(seed)).mkdir()
         w, e = make(tmp_path / str(seed), seed=seed, lag=45); play(w, e, 300)
-        profit += e.store.stats("maths")["profit"]
+        profit += e.store.stats("signal")["profit"]
         g = e.store.guesses(); assert g["ours"] < g["market"]
         a = e.store.agreement(); assert a["same"] / a["n"] > .95
     assert profit > 300
@@ -72,11 +72,13 @@ def test_one_sided_book_still_gives_odds(tmp_path):
     play(w, e, 1.5)
     assert e.view()["mid"] == pytest.approx(.005)
 
-def test_broke_strategy_stops(tmp_path):
+def test_reverse_stops_when_its_money_is_gone(tmp_path):
     w, e = make(tmp_path)
-    e.store.buy("coin", 1, "up", {"shares": 1, "price": .9, "fee": 0, "cost": 995}, None, 1)
+    e.store.buy("reverse", 1, "up", {"shares": 1, "price": .9, "fee": 0, "cost": 995}, None, 1)
     play(w, e, 3)
-    assert [t["strategy"] for t in e.store.recent(999)].count("coin") == 1
+    n = [t["strategy"] for t in e.store.recent(999)]
+    assert n.count("reverse") == 1 and n.count("signal") == 0 and n.count("coin") >= 2
+    assert e.store.test()["verdict"] == "failed"
 
 def test_verdict():
     assert [verdict(10, 1, 2), verdict(300, 1, 2), verdict(300, -2, -1), verdict(300, -1, 1)] == ["early", "better", "worse", "unclear"]
@@ -86,7 +88,7 @@ def test_web_works_before_and_after_first_tick(tmp_path):
     assert c.get("/api/state").status_code == 200 and c.get("/health").status_code == 200
     play(w, e, 2); c2 = create(e).test_client()
     j = c2.get("/api/state").get_json()
-    assert j["price"] and 0 < j["chance"] < 1 and len(j["strategies"]) == 4
+    assert j["price"] and 0 < j["chance"] < 1 and len(j["test"]["rows"]) == 5
 
 def test_expected_wins_is_not_dragged_down_by_long_shots(tmp_path):
     st = Store(str(tmp_path / "n.db"))
@@ -94,24 +96,38 @@ def test_expected_wins_is_not_dragged_down_by_long_shots(tmp_path):
         st.window(ts); st.buy("old", ts, "up", {"shares": 10 / price, "price": price, "fee": 0, "cost": 10}, None, ts); st.settle(ts, 1.0)
     assert st.stats("old")["need"] == pytest.approx(.425)
 
-def test_strict_wants_a_bigger_gap_and_trades_less(tmp_path):
-    w, e = make(tmp_path, seed=5, lag=4); play(w, e, 60)
-    rows = e.store._q("SELECT * FROM trades WHERE strategy='strict'")
-    assert rows and all(r["chance"] - r["cost"] / r["shares"] >= .0799 for r in rows)
-    assert len(rows) < len(e.store._q("SELECT * FROM trades WHERE strategy='maths'"))
-
-def test_controls_mirror_maths_and_stay_off_the_main_page(tmp_path):
+def test_reverse_is_the_exact_opposite_on_the_same_rounds(tmp_path):
     w, e = make(tmp_path, seed=5, lag=4); play(w, e, 40, step=1)
     t = {(r["strategy"], r["ts"]): r for r in e.store._q("SELECT * FROM trades")}
-    maths = [r for (s, _), r in t.items() if s == "maths"]
-    assert len(maths) > 10
-    for r in maths:
-        assert t["fade", r["ts"]]["side"] != r["side"]
-        if ("late", r["ts"]) in t:
-            x = t["late", r["ts"]]; assert x["side"] == r["side"] and 2 <= x["at"] - r["at"] <= 4
-    assert sum(s == "late" for s, _ in t) >= len(maths) - 3
-    assert {r["strategy"] for r in e.store.recent(999)} <= {"maths", "strict", "old", "coin"}
-    d = e.store.details(); done = e.store.stats("maths")["done"]
-    for g in d["groups"].values():
-        assert sum(x["n"] for x in g) == done
-    assert create(e).test_client().get("/api/details").status_code == 200
+    sig = [r for (s, _), r in t.items() if s == "signal"]
+    assert len(sig) > 10 and {s for s, _ in t} == {"reverse", "signal", "coin", "up", "down"}
+    for r in sig:
+        x = t["reverse", r["ts"]]; assert x["side"] != r["side"] and abs(x["at"] - r["at"]) < 2
+    d = e.store.details(); rows = {r["name"]: r for r in d["test"]["rows"]}
+    assert rows["signal"]["n"] == rows["reverse"]["n"] == rows["coin"]["n"] and d["test"]["verdict"] == "running"
+    for g in [*d["groups"].values(), d["days"]]:
+        assert sum(x["n"] for x in g) == rows["reverse"]["n"]
+    c = create(e).test_client(); assert c.get("/api/details").status_code == 200
+
+def trial(tmp_path, n, price, win):
+    s = Store(str(tmp_path / "x.db"))
+    for i in range(n):
+        ts = 300 * (i + 1); s.window(ts)
+        s.buy("reverse", ts, "up", {"shares": 10 / price, "price": price, "fee": 0, "cost": 10}, None, ts)
+        s.settle(ts, float(win(i)))
+    return s.test()
+
+def test_judged_only_at_the_target_and_only_on_the_first_bets(tmp_path):
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir(); (tmp_path / "c").mkdir()
+    assert trial(tmp_path / "a", 999, .5, lambda i: i % 3 > 0)["verdict"] == "running"
+    r = trial(tmp_path / "b", 1100, .5, lambda i: i % 3 > 0 if i < 1000 else 0)
+    assert r["verdict"] == "passed" and r["rows"][0]["n"] == 1000
+    assert trial(tmp_path / "c", 1000, .5, lambda i: i % 2)["verdict"] == "failed"
+
+def test_old_results_are_kept_but_not_counted(tmp_path):
+    s = Store(str(tmp_path / "o.db")); s.window(300)
+    for n in ("maths", "fade"):
+        s.buy(n, 300, "up", {"shares": 20, "price": .5, "fee": 0, "cost": 10}, None, 300)
+    s.settle(300, 1.0); s.check(300, 120, .9, .8); d = s.details()
+    assert {r["name"]: r["n"] for r in d["archive"]} == {"maths": 1, "strict": 0, "old": 0, "fade": 1, "late": 0}
+    assert d["test"]["rows"][0]["n"] == 0 and d["calibration"]["ours"][4] == {"from": 80, "n": 1, "said": .9, "happened": 1}

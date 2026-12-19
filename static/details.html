@@ -1,23 +1,20 @@
 <!DOCTYPE html>
 <html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Τύχη ή όχι</title><link rel="stylesheet" href="/static/app.css">
-<style>
-.r{padding:14px 0;border-top:1px solid var(--line)}.r .h{display:flex;justify-content:space-between;gap:12px;font-weight:650}.r small{color:var(--soft);font-size:14px}
-.rng{position:relative;height:20px;margin:6px 0 2px;background:linear-gradient(var(--line),var(--line)) center/100% 2px no-repeat}.rng::before{content:"";position:absolute;left:50%;width:2px;height:20px;background:var(--ink)}.rng i{position:absolute;top:5px;height:10px;border-radius:5px;background:var(--soft)}.rng i.up{background:var(--up)}.rng i.down{background:var(--down)}
-</style></head><body><p class="note" id="note" hidden></p>
+</head><body><p class="note" id="note" hidden></p>
 <header class="hero"><div class="w"><h1 class="big" id="word" style="font-size:clamp(44px,13vw,96px)">Τύχη;</h1><p id="say" style="font-size:19px;font-weight:600;margin-top:12px;max-width:40ch"></p></div></header>
 <main class="w">
-<h2>Στρατηγικές</h2><p class="sub">Η μπάρα δείχνει πόσο μπορεί να κερδίζει ή να χάνει στ' αλήθεια κάθε στοίχημα των $10. Αν ακουμπάει την κάθετη γραμμή, μπορεί να είναι τύχη.</p><div id="a"></div>
-<h2>Έλεγχοι</h2><p class="sub">Δεν είναι στρατηγικές. Υπάρχουν για να πιάνουν λάθη μας, από τις 18 Δεκεμβρίου.</p><div id="c"></div>
-<h2>Πού κερδίζουν τα Maths</h2><p class="sub">Με τόσα κουτάκια, κάποιο θα φαίνεται καλό από τύχη. Δεν αλλάζουμε κανόνες από εδώ.</p><div id="g"></div>
-<h2>Τι έκοψαν τα Strict</h2><p class="sub">Πώς πήγαν τα Maths στους γύρους που τα Strict δεν μπήκαν. Αν εδώ χάνουμε, το φίλτρο βοηθάει.</p><div id="k"></div></main>
+<h2>Μαντεύουμε καλύτερα από την αγορά;</h2><p class="sub" id="q1"></p>
+<h2>Σημαίνουν κάτι τα ποσοστά μας;</h2><p class="sub">Όταν κάποιος λέει 70% για Up, πρέπει να βγαίνει Up περίπου 7 στις 10. Μετράμε δύο λεπτά πριν το τέλος.</p><div class="scroll" id="cal"></div>
+<h2>Κερδίζει μετά την προμήθεια;</h2><p class="sub">Κέρδος ανά στοίχημα των $10, όλοι στους ίδιους γύρους.</p><div id="a"></div>
+<h2>Κρατάει κάθε μέρα;</h2><p class="sub">Ένα αληθινό κέρδος δεν έρχεται από μία μόνο μέρα ή ώρα.</p><div id="d"></div><div id="g"></div>
+<h2>Σταμάτησαν στις 19 Δεκεμβρίου</h2><p class="sub">Τα κρατάμε ως απόδειξη για το τι δεν δουλεύει. Η πρώτη δοκιμή του «ανάποδα» δεν μετράει στο τεστ.</p><div id="k"></div></main>
 <script src="/static/app.js"></script><script>
-const list=(R,M)=>R.map(r=>{const d=el("div","r",el("div","h",el("span","",NAME[r.name]||r.name),el("span",cls(r.profit),r.n?sign(r.profit):"–")));
-if(r.lo!=null){const k=v=>50+Math.max(-50,Math.min(50,v/M*50)),i=el("i",r.lo>0?"up":r.hi<0?"down":"");i.style.left=k(r.lo)+"%";i.style.width=k(r.hi)-k(r.lo)+"%";d.append(el("div","rng",i))}
-d.append(el("small","",r.n?`Κέρδισε ${r.wins} από ${r.n}. `+(r.lo==null?"Πολύ λίγα για να πούμε κάτι.":`Από ${sign(r.lo)} έως ${sign(r.hi)} ανά στοίχημα.`):"Τίποτα ακόμα."));return d});
-poll("/api/details",d=>{const s=d.strategies,G=Object.values(d.groups).flat(),M=Math.max(2,...[...s,...G].flatMap(r=>r.lo==null?[]:[Math.abs(r.lo),Math.abs(r.hi)]));
-const m=s[0],w=m.lo==null||m.n<300?0:m.lo>0?1:m.hi<0?-1:0;$("word").textContent=w>0?"Όχι τύχη":w<0?"Χάνει":"Δεν ξέρουμε";
-$("say").textContent=`Τα Maths είναι στο ${sign(m.profit)} μετά από ${m.n} στοιχήματα. `+(w>0?"Αυτό δύσκολα βγαίνει από τύχη.":w<0?"Αυτό δύσκολα είναι ατυχία.":"Αυτό μπορεί ακόμα να είναι απλή τύχη.");
-$("a").replaceChildren(...list(s.slice(0,4),M));$("c").replaceChildren(...list([...s.slice(4),{name:"same",...d.same}],M));
-const T={price:"Τιμή αγοράς",left:"Πότε μπήκε",hour:"Ώρα",day:"Μέρα",side:"Πλευρά"};$("g").replaceChildren(...Object.keys(T).flatMap(k=>[el("h3","",T[k]),...list(d.groups[k],M)]));$("k").replaceChildren(...list([{name:"Γύροι που κόπηκαν",...d.skipped}],M))},30000);
+poll("/api/details",d=>{const t=d.test,r=t.rows[0];$("word").textContent={running:"Δεν ξέρουμε",passed:"Κερδίζει",failed:"Δεν πέρασε"}[t.verdict];
+$("say").textContent=`Το «ανάποδα» έχει ${r.n} από ${t.target} στοιχήματα. `+VERD[t.verdict](t);
+const q=d.guesses;$("q1").textContent=q.n?`Σε ${q.n} γύρους, το μέσο λάθος είναι ${q.ours.toFixed(3)} για τα Maths και ${q.market.toFixed(3)} για την αγορά. Μικρότερο είναι καλύτερο. `+{early:"Είναι νωρίς.",unclear:"Η διαφορά μπορεί να είναι τύχη, άρα δεν έχουμε δείξει ότι είμαστε καλύτεροι.",better:"Είμαστε όντως καλύτεροι.",worse:"Η αγορά είναι όντως καλύτερη."}[q.verdict]:"Κανένας γύρος ακόμα.";
+const T=el("table"),h=el("tr");["Πρόβλεψη για Up","Maths είπαν","Βγήκε","Αγορά είπε","Βγήκε"].forEach(x=>h.append(el("th","",x)));T.append(h);const p=x=>x==null?"–":pct(x);
+d.calibration.ours.forEach((o,i)=>{const m=d.calibration.market[i];T.append(el("tr","",el("td","",`${o.from}–${o.from+20}%`),el("td","",p(o.said)),el("td","",el("b","",p(o.happened)),` (${o.n})`),el("td","",p(m.said)),el("td","",el("b","",p(m.happened)),` (${m.n})`)))});$("cal").replaceChildren(T);
+const G=Object.values(d.groups).flat(),M=most([...t.rows,...d.archive]),N=most([...d.days,...G]);$("a").replaceChildren(...bars(t.rows,M));$("d").replaceChildren(...bars(d.days,N));
+const H={price:"Τιμή αγοράς",hour:"Ώρα",side:"Πλευρά"};$("g").replaceChildren(...Object.keys(H).flatMap(k=>[el("h3","",H[k]),...bars(d.groups[k],N)]));$("k").replaceChildren(...bars(d.archive,M))},30000);
 </script></body></html>

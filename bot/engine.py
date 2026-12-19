@@ -5,13 +5,12 @@ import threading
 import time
 
 from . import model as m
-from .store import NAMES, Store
+from .store import Store
 
 log = logging.getLogger("btc5m")
 STAKE = 10.0
-EDGES = {"maths": 0.03, "strict": 0.08}   # least gap wanted, in dollars per share after the fee
+EDGE = 0.03               # Maths speaks up when a price looks wrong by 3 cents per share after the fee
 CHECKS = (240, 120, 60)   # seconds left when both guesses are written down
-LATE = 2                  # the "late" control buys what maths bought, this many seconds later
 FIRST, LAST = 285, 20     # trade only while this many seconds are left
 STALE = 5
 
@@ -27,7 +26,6 @@ class Engine:
         self.ts = self.open_avg = self.market = self.books = self.chance = self.mid = self.vol = None
         self.ok = {"price": 0, "odds": 0}
         self.error = {}
-        self.later = None
         self.retry = {}
         self.last_tick = 0
 
@@ -109,44 +107,26 @@ class Engine:
                 b = self.books["up"]
                 if b["bids"] or b["asks"]:      # near-certain results leave one side empty
                     self.mid = ((b["bids"][0][0] if b["bids"] else 0) + (b["asks"][0][0] if b["asks"] else 1)) / 2
-        if self.later and now >= self.later[0]:
-            _, ts, side = self.later
-            self.later = None
-            if ts == self.ts and self.market:
-                self._control("late", side)
         if self.mid is None:
             return
         for c in CHECKS:
             if self.chance is not None and c - 5 <= left <= c:
                 self.store.check(self.ts, c, self.chance, self.mid)
         if LAST <= left <= FIRST:
-            for who, edge in EDGES.items():
-                self._maths(who, edge)
-            self._old(now)
+            self._reverse()
             self._coin()
 
-    def _maths(self, who, edge):
+    def _reverse(self):
+        """The one strategy on trial: the moment Maths would buy, buy the other side. Rules frozen 19 Dec 2026."""
         p = self.chance
-        if p is None or self.store.traded(who, self.ts):
+        if p is None or self.store.traded("signal", self.ts) or self.store.cash("reverse") < STAKE:
             return
         for side, win in (("up", p), ("down", 1 - p)):
-            good = lambda all_in, win=win: win - all_in >= edge
+            good = lambda all_in, win=win: win - all_in >= EDGE
             if self._fill(self.books[side], good):
-                if self._buy(who, side, win, good) and who == "maths":
-                    self._control("fade", "down" if side == "up" else "up")
-                    self.later = (self.clock() + LATE, self.ts, side)
+                if self._buy("signal", side, win, good):
+                    self._control("reverse", "down" if side == "up" else "up")
                 return
-
-    def _old(self, now):
-        minute = now // 60
-        if minute == self.old_minute or self.store.traded("old", self.ts):
-            return
-        if not self.candles or self.candles[-1][0] // 60 < minute - 1:
-            return                       # the newest candle is late: look again next second
-        self.old_minute = minute
-        side = m.old_signal(self.candles)
-        if side:
-            self._buy("old", side, None)
 
     def _coin(self):
         if not self.store.traded("coin", self.ts):
@@ -155,10 +135,12 @@ class Engine:
             self._control("down", "down")
 
     def _control(self, who, side):
-        """A trade that only exists to check the real strategies. Always $10, never runs out."""
+        """Buy $10 of one side at whatever the book really asks right now."""
         book = self._try("odds", lambda: self.poly.book(self.market[side]))
         f = book and self._fill(book)
         if f and self.clock() < self.ts + m.WINDOW - 5:
+            if who == "reverse":
+                log.info("reverse bought %s: %.1f shares at %.3f", side, f["shares"], f["price"])
             self.store.buy(who, self.ts, side, f, None, self.clock())
 
     def _fill(self, book, ok=lambda x: True):
@@ -167,8 +149,6 @@ class Engine:
 
     def _buy(self, who, side, chance, ok=lambda x: True):
         """Orders are never instant: wait, read the book again, and take what is really there."""
-        if self.store.cash(who) < STAKE:
-            return
         self.pause()
         book = self._try("odds", lambda: self.poly.book(self.market[side]))
         now = self.clock()
@@ -222,7 +202,8 @@ class Engine:
                 out["ask"] = {s: (b["asks"][0][0] if b["asks"] else None) for s, b in self.books.items()}
             out["health"] = {"price": now - self.ok["price"] <= 15, "odds": now - self.ok["odds"] <= 15,
                              "errors": dict(self.error)}
-        out["strategies"] = [self.store.stats(n) for n in NAMES]
+        out["test"] = self.store.test()
+        out["cash"] = round(self.store.cash("reverse"), 2)
         out["trades"] = self.store.recent()
         out["guesses"] = self.store.guesses()
         out["agreement"] = self.store.agreement()

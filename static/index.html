@@ -5,10 +5,6 @@
 #chart{display:block;width:100%;height:clamp(150px,36vw,230px);margin-top:18px;overflow:visible}
 .odds{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;margin-top:18px;font-weight:600}
 .bar{height:12px;border-radius:6px;background:#ffffff40;overflow:hidden}.bar i{display:block;height:100%;background:#fff;transition:width .5s}
-.lane{padding:16px 0;border-top:1px solid var(--line)}.lane:first-child{border:0}
-.lane .h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700;font-size:18px}.lane .h span:last-child{font-size:25px;letter-spacing:-.02em}
-.track{position:relative;height:22px;margin:8px 0;background:linear-gradient(var(--line),var(--line)) center/100% 2px no-repeat}
-.track::before{content:"";position:absolute;left:50%;top:0;width:2px;height:22px;background:var(--ink)}
 .track i{position:absolute;top:5px;height:12px;border-radius:6px;background:var(--c);transition:all .5s}
 .t{display:grid;grid-template-columns:54px 1fr auto;gap:10px;padding:11px 0;border-top:1px solid var(--line);align-items:center}.t b{font-weight:700;font-size:17px}.t small{font-size:14px;color:var(--soft)}
 </style></head><body>
@@ -19,13 +15,12 @@
 <svg id="chart" role="img" aria-label="Η τιμή του Bitcoin σε αυτόν τον γύρο"></svg>
 <div class="odds" id="odds" hidden></div></div></header>
 <main class="w">
-<h2>Ποιος κερδίζει;</h2><p class="sub">Κάθε στρατηγική ξεκίνησε με $1,000 ψεύτικα και παίζει $10 τη φορά. Η κάθετη γραμμή στη μέση είναι το μηδέν.</p><div id="lanes"></div>
+<h2>Το τεστ: ανάποδα από τα Maths</h2><p class="sub">Όταν τα Maths λένε «αγόρασε», εμείς αγοράζουμε την άλλη πλευρά. Οι κανόνες δεν αλλάζουν μέχρι το τέλος.</p><div class="prog"><i id="prog"></i></div><p id="verd" style="font-weight:600"></p>
+<h2>Κέρδος ανά στοίχημα των $10</h2><p class="sub">Όλοι στους ίδιους γύρους, με προμήθεια. Αν η μπάρα ακουμπάει την κάθετη γραμμή, μπορεί να είναι τύχη.</p><div id="lanes"></div>
 <h2>Ποιος μαντεύει καλύτερα;</h2><p class="sub" id="guess"></p>
 <h2>Τελευταία στοιχήματα</h2><div id="trades"></div><button class="more" id="more">Δείξε περισσότερα</button>
 <p class="foot" id="foot"></p></main>
 <script src="/static/app.js"></script><script>
-const ABOUT={maths:"Αγοράζει όταν η τιμή φαίνεται λάθος κατά 3¢ ή περισσότερο.",strict:"Το ίδιο, αλλά θέλει διαφορά 8¢. Ξεκίνησε 18 Δεκεμβρίου.",old:"Οι κανόνες του παλιού σου bot.",coin:"Διαλέγει στην τύχη, μόνο για σύγκριση."};
-const V={early:s=>`Νωρίς ακόμα, ${s.done} από τα 300 που θέλουμε.`,unclear:()=>"Μπορεί να είναι ακόμα τύχη.",better:()=>"Κερδίζει, και μάλλον δεν είναι τύχη.",worse:()=>"Χάνει, και μάλλον δεν είναι ατυχία."};
 let S,at=0,all=false;
 function chart(){const c=$("chart"),W=c.clientWidth,H=c.clientHeight,L=S.line,o=S.start||(L[0]&&L[0][1]);c.setAttribute("viewBox",`0 0 ${W} ${H}`);c.replaceChildren();
 c.append(svg("rect",{x:W*.8,y:0,width:W*.2,height:H,rx:10,fill:"#fff",opacity:.13}));
@@ -41,11 +36,10 @@ const g=S.price!=null&&S.start!=null?S.price-S.start:null;$("hero").className="h
 $("line1").textContent=S.price==null?"Περιμένω την τιμή του Bitcoin":g==null?`Bitcoin ${usd(S.price,0)}. Τα Maths παίζουν από τον επόμενο γύρο.`:`Bitcoin ${usd(S.price,0)}, ${usd(Math.abs(g),0)} ${g>=0?"πάνω":"κάτω"} από την αρχή (${usd(S.start,0)})`;
 chart();const od=[["Αγορά",S.mid],["Maths",S.chance]].filter(x=>x[1]!=null);$("odds").hidden=!od.length;
 $("odds").replaceChildren(...od.flatMap(([n,v])=>{const i=el("i");i.style.width=v*100+"%";return[el("span","",n),el("div","bar",i),el("span","",pct(v)+" για πάνω")]}));
-const m=Math.max(50,...S.strategies.map(s=>Math.abs(s.profit)));
-$("lanes").replaceChildren(...S.strategies.map(s=>{const i=el("i"),f=Math.abs(s.profit)/m*49;i.style.cssText=`--c:var(--${s.name});width:${Math.max(f,.8)}%;${s.profit<0?"right":"left"}:50%`;
-return el("div","lane",el("div","h",el("span","",NAME[s.name]),el("span",cls(s.profit),sign(s.profit))),el("div","track",i),el("p","sub",ABOUT[s.name]+(s.done?` Κέρδισε ${s.wins} από ${s.done} (${pct(s.wins/s.done)}), οι τιμές περίμεναν ${pct(s.need)}. `+V[s.verdict](s):" Δεν έχει τελειωμένα στοιχήματα ακόμα.")))}));
+const t=S.test,n=t.rows[0].n;$("prog").style.width=n/t.target*100+"%";$("verd").textContent=`${n} από ${t.target} στοιχήματα. `+VERD[t.verdict](t);
+$("lanes").replaceChildren(...bars(t.rows,most(t.rows)));
 const q=S.guesses;$("guess").textContent=q.n?`Σε ${q.n} γύρους, το μέσο λάθος είναι ${q.ours.toFixed(3)} για τα Maths και ${q.market.toFixed(3)} για την αγορά. Μικρότερο είναι καλύτερο. `+({early:"Θέλουμε 300 γύρους για να κρίνουμε.",unclear:"Δεν ξεχωρίζει κάποιος.",better:"Τα Maths μαντεύουν όντως καλύτερα.",worse:"Η αγορά μαντεύει όντως καλύτερα."})[q.verdict]:"Θα φανεί μόλις κλείσει ο πρώτος γύρος.";
-trades();const a=S.agreement;$("foot").textContent="Μόνο ψεύτικα λεφτά, το bot δεν μπορεί να κάνει αληθινές αγορές."+(a.n?` Η τιμή μας έβγαλε τον ίδιο νικητή με το Polymarket σε ${a.same} από ${a.n} γύρους.`:"")}
+trades();const a=S.agreement;$("foot").textContent=`Μόνο ψεύτικα λεφτά, το bot δεν μπορεί να κάνει αληθινές αγορές. Το τεστ ξεκίνησε με $1,000 και έχει ${usd(S.cash)} ελεύθερα.`+(a.n?` Η τιμή μας έβγαλε τον ίδιο νικητή με το Polymarket σε ${a.same} από ${a.n} γύρους.`:"")}
 setInterval(()=>{if(!S)return;const l=Math.max(0,Math.ceil(300-(S.now+(Date.now()-at)/1000)%300));$("clock").textContent=Math.floor(l/60)+":"+String(l%60).padStart(2,"0")},500);
 $("more").onclick=()=>{all=true;trades()};addEventListener("resize",()=>S&&chart());poll("/api/state",draw,2000);
 </script></body></html>

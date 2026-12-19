@@ -337,7 +337,13 @@ class Weather:
         score = lambda p, w: sum((x - (i == w)) ** 2 for i, x in enumerate(p))
         g = [(score(json.loads(r["ours"]), r["winner"]), score(json.loads(r["market"]), r["winner"]))
              for r in self.q("SELECT * FROM guesses WHERE winner IS NOT NULL")]
-        return {"start": START, "profit": round(sum(b["payout"] - b["cost"] for b in done), 2),
+        fav = lambda col: [(max(p), p.index(max(p)) == r["winner"]) for r in
+                           self.q("SELECT * FROM guesses WHERE winner IS NOT NULL") for p in [json.loads(r[col])]]
+        sure = {}
+        for col in ("ours", "market"):
+            x = fav(col)
+            sure[col] = {"said": round(sum(a for a, _ in x) / len(x), 3), "hit": sum(b for _, b in x)} if x else None
+        return {"sure": sure, "no": sum(b["side"] == "no" for b in bets), "total": len(bets), "start": START, "profit": round(sum(b["payout"] - b["cost"] for b in done), 2),
                 "tied": round(sum(b["cost"] for b in bets if b["payout"] is None), 2), "free": round(self.cash(), 2),
                 "done": len(done), "won": sum(b["payout"] > b["cost"] for b in done),
                 "expected": round(sum(b["cost"] / b["shares"] for b in done) / len(done), 3) if done else None,

@@ -8,8 +8,11 @@ import time
 START = 1000.0
 MIN_TRADES = 300
 Z99 = 2.576
-NAMES = ("maths", "strict", "old", "coin")
-CONTROLS = ("up", "down", "fade", "late")   # only for checking the others, shown on the details page
+TARGET = 1000        # the Reverse test is judged once, on its first 1,000 finished bets
+Z95 = 1.96
+NAMES = ("reverse", "signal", "coin")                  # running: signal = Maths, for comparison only
+BENCH = ("signal", "coin", "up", "down")               # no bankroll, never run out
+ARCHIVE = ("maths", "strict", "old", "fade", "late")   # stopped on 19 Dec 2026, kept as evidence
 
 
 class Store:
@@ -75,7 +78,7 @@ class Store:
         return START + r[0]["x"]
 
     def recent(self, n=30):
-        return self._q("SELECT * FROM trades WHERE strategy IN ('maths','strict','old','coin') "
+        return self._q("SELECT * FROM trades WHERE strategy IN ('reverse','signal','coin') "
                        "ORDER BY at DESC, id DESC LIMIT ?", n)
 
     def stats(self, strategy):
@@ -97,27 +100,57 @@ class Store:
                 "curve": curve[::step] + ([curve[-1]] if (len(curve) - 1) % step else []),
                 "verdict": verdict(len(pnl), lo, hi)}
 
+    def _finished(self):
+        out = {}
+        for r in self._q("SELECT strategy,ts,side,price,shares,cost,payout,at FROM trades WHERE payout IS NOT NULL ORDER BY ts"):
+            out.setdefault(r["strategy"], []).append(r)
+        return out
+
+    def test(self, done=None):
+        """Reverse against the others, on the same rounds, from its first bet on."""
+        done = done or self._finished()
+        rev = done.get("reverse", [])[:TARGET]
+        rounds = {r["ts"] for r in rev}
+        same = lambda n: [r for r in done.get(n, []) if r["ts"] in rounds]
+        main = summary(rev, Z95)
+        broke = self.cash("reverse") < 10
+        over = len(rev) >= TARGET or broke
+        return {"target": TARGET, "broke": broke,
+                "verdict": "running" if not over else "passed" if main["lo"] is not None and main["lo"] > 0 else "failed",
+                "rows": [{"name": "reverse", **main}] + [{"name": n, **summary(same(n), Z95)} for n in BENCH]}
+
     def details(self):
-        rows = self._q("SELECT strategy,ts,side,price,cost,payout,at FROM trades WHERE payout IS NOT NULL")
-        by = lambda who: [r for r in rows if r["strategy"] == who]
-        maths = by("maths")
+        done = self._finished()
+        rev = done.get("reverse", [])[:TARGET]
+        hour = lambda r: time.gmtime(r["ts"]).tm_hour
         groups = {
             "price": [("έως 20¢", lambda r: r["price"] < .2), ("20–40¢", lambda r: .2 <= r["price"] < .4),
                       ("40–60¢", lambda r: .4 <= r["price"] < .6), ("60–80¢", lambda r: .6 <= r["price"] < .8),
                       ("80¢ και πάνω", lambda r: r["price"] >= .8)],
-            "left": [("πρώτο λεπτό", lambda r: r["at"] - r["ts"] < 60), ("2ο–4ο λεπτό", lambda r: 60 <= r["at"] - r["ts"] < 240),
-                     ("τελευταίο λεπτό", lambda r: r["at"] - r["ts"] >= 240)],
-            "hour": [(n, lambda r, a=a, b=b: a <= time.gmtime(r["ts"]).tm_hour < b) for n, a, b in
-                     (("Ασία (00–08 UTC)", 0, 8), ("Ευρώπη (08–14 UTC)", 8, 14), ("Αμερική (14–24 UTC)", 14, 24))],
-            "day": [("καθημερινές", lambda r: time.gmtime(r["ts"]).tm_wday < 5), ("Σαββατοκύριακο", lambda r: time.gmtime(r["ts"]).tm_wday > 4)],
+            "hour": [("Ασία (00–08 UTC)", lambda r: hour(r) < 8), ("Ευρώπη (08–14 UTC)", lambda r: 8 <= hour(r) < 14),
+                     ("Αμερική (14–24 UTC)", lambda r: hour(r) >= 14)],
             "side": [("Up", lambda r: r["side"] == "up"), ("Down", lambda r: r["side"] == "down")]}
-        strict = {r["ts"] for r in self._q("SELECT ts FROM trades WHERE strategy='strict'")}
-        first = min(strict, default=None)
-        since = min((r["ts"] for r in rows if r["strategy"] == "late"), default=None)
-        return {"strategies": [{"name": n, **summary(by(n))} for n in NAMES + CONTROLS],
-                "groups": {k: [{"name": n, **summary([r for r in maths if f(r)])} for n, f in g] for k, g in groups.items()},
-                "skipped": summary([r for r in maths if first and r["ts"] >= first and r["ts"] not in strict]),
-                "same": summary([r for r in maths if since and r["ts"] >= since])}
+        days = {}
+        for r in rev:
+            days.setdefault(time.strftime("%d/%m", time.gmtime(r["ts"])), []).append(r)
+        return {"test": self.test(done), "days": [{"name": d, **summary(v)} for d, v in days.items()],
+                "groups": {k: [{"name": n, **summary([r for r in rev if f(r)])} for n, f in g] for k, g in groups.items()},
+                "archive": [{"name": n, **summary(done.get(n, []))} for n in ARCHIVE],
+                "guesses": self.guesses(), "calibration": self.calibration()}
+
+    def calibration(self):
+        """When a guess says 70%, does it happen 70% of the time? One guess per round: two minutes before the end."""
+        rows = [(json.loads(r["checks"]).get("120"), r["up_pays"]) for r in
+                self._q("SELECT checks,up_pays FROM windows WHERE up_pays IN (0,1)")]
+        rows = [(c, y) for c, y in rows if c]
+        out = {}
+        for i, who in enumerate(("ours", "market")):
+            out[who] = []
+            for k in range(5):
+                x = [(c[i], y) for c, y in rows if k == min(4, int(c[i] * 5))]
+                out[who].append({"from": k * 20, "n": len(x), "said": round(sum(a for a, _ in x) / len(x), 3) if x else None,
+                                 "happened": round(sum(y for _, y in x) / len(x), 3) if x else None})
+        return out
 
     def guesses(self):
         """Average squared miss (0 = perfect, 0.25 = always saying 50%), ours vs the market's."""
@@ -141,22 +174,25 @@ class Store:
         return r
 
 
-def spread(xs):
-    """99% range for the true average."""
+def spread(xs, z=Z99):
+    """Range for the true average (99% unless told otherwise)."""
     n = len(xs)
     if n < 2:
         return -math.inf, math.inf
     m = sum(xs) / n
-    e = Z99 * math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1) / n)
+    e = z * math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1) / n)
     return m - e, m + e
 
 
-def summary(rows):
-    """Profit, and the range the true average per trade is probably in (99%)."""
+def summary(rows, z=Z99):
+    """Profit per bet, the range its true value is probably in, and wins against what the prices expected."""
     pnl = [r["payout"] - r["cost"] for r in rows]
-    lo, hi = spread(pnl)
-    ok = len(pnl) >= 20                   # fewer trades than this say nothing at all
-    return {"n": len(pnl), "wins": sum(x > 0 for x in pnl), "profit": round(sum(pnl), 2),
+    n = len(pnl)
+    lo, hi = spread(pnl, z)
+    ok = n >= 20                          # fewer bets than this say nothing at all
+    return {"n": n, "wins": sum(x > 0 for x in pnl), "profit": round(sum(pnl), 2),
+            "avg": round(sum(pnl) / n, 2) if n else None,
+            "expected": round(sum(r["cost"] / r["shares"] for r in rows) / n, 4) if n else None,
             "lo": round(lo, 2) if ok else None, "hi": round(hi, 2) if ok else None}
 
 

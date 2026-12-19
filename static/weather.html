@@ -10,6 +10,7 @@
 <main class="w"><h2>Στοιχήματα</h2><div id="b"></div>
 <h2>Αύριο ανά πόλη</h2><p class="sub">Η μέγιστη θερμοκρασία που περιμένουμε. Με μπλε είναι οι πόλεις που έχουμε στοιχηματίσει.</p><div class="cities" id="c"></div>
 <h2>Ποιος μαντεύει καλύτερα;</h2><p class="sub" id="g"></p>
+<h2>Είναι η αγορά πολύ σίγουρη;</h2><p class="sub" id="y"></p>
 <p class="foot">Μόνο ψεύτικα λεφτά, το bot δεν μπορεί να κάνει αληθινές αγορές. Προγνώσεις: Open-Meteo. Μετρήσεις: Iowa Environmental Mesonet.</p></main>
 <script src="/static/app.js"></script><script>
 const ti=t=>t.replace(" or below"," και κάτω").replace(" or higher"," και πάνω").replace(/°[FC] to /,"–");
@@ -18,5 +19,5 @@ $("s").textContent=(d.profit?`${sign(d.profit)} από την αρχή. `:`Ξε�
 $("b").replaceChildren(...(d.bets.length?d.bets.map(b=>{const p=b.payout==null?null:b.payout-b.cost;return el("div","b",el("b","",`${b.name}: ${b.side=="yes"?"ναι":"όχι"} ${ti(b.title)}`),el("b",p==null?"":cls(p),p==null?"Ανοιχτό":sign(p)),el("small","",`${b.day.slice(8)}/${b.day.slice(5,7)}. Πληρώσαμε ${(b.price*100).toFixed(1)}¢, εμείς λέμε ${pct(b.chance)}.`))}):[el("p","sub","Κανένα ακόμα. Αγοράζει μόνο όταν μια τιμή φαίνεται λάθος.")]));
 const on=new Set(d.bets.map(b=>b.name+b.day));
 $("c").replaceChildren(...d.cities.map(c=>c.mean==null?el("div","city",el("h3","",c.name),el("small","",c.note)):el("div","city"+(on.has(c.name+c.day)?" on":""),el("h3","",c.name),el("div","deg",c.mean.toFixed(0).replace("-","−")+"°"+c.unit),el("small","",`συνήθως ±${c.sd}°`),el("small","",`Εμείς: ${ti(c.top)} (${pct(c.top_p)})`),el("small","",`Αγορά: ${ti(c.mtop)} (${pct(c.mtop_p)})`),on.has(c.name+c.day)?null:el("small","",c.note))));
-const g=d.guess;$("g").textContent=g.n?`Μέσο λάθος σε ${g.n} αγορές: εμείς ${g.ours.toFixed(3)}, η αγορά ${g.market.toFixed(3)}. Μικρότερο είναι καλύτερο.`:"Θα φανεί μόλις κλείσει η πρώτη μέρα."},30000);
+const g=d.guess;$("y").textContent=(d.total?`${d.no} από τα ${d.total} στοιχήματα λένε «όχι», δηλαδή ότι η αγορά είναι πιο σίγουρη απ’ όσο πρέπει. `:"")+(d.sure.market?`Σε ${g.n} αγορές που έκλεισαν, η αγορά έδινε στο φαβορί της ${pct(d.sure.market.said)} και βγήκε ${pct(d.sure.market.hit/g.n)}. Εμείς δίναμε στο δικό μας ${pct(d.sure.ours.said)} και βγήκε ${pct(d.sure.ours.hit/g.n)}. `+(g.n<50?"Θέλουμε τουλάχιστον 50 για να πούμε κάτι.":""):"Η απάντηση θα φανεί όσο κλείνουν οι μέρες.");$("g").textContent=g.n?`Μέσο λάθος σε ${g.n} αγορές: εμείς ${g.ours.toFixed(3)}, η αγορά ${g.market.toFixed(3)}. Μικρότερο είναι καλύτερο.`:"Θα φανεί μόλις κλείσει η πρώτη μέρα."},30000);
 </script></body></html>
